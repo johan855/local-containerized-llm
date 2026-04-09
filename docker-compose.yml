@@ -1,16 +1,12 @@
-# OpenClaw ("clawbot") built locally + Ollama for on-device inference.
+# OpenClaw + Ollama: run OpenClaw with any local model via Ollama.
 #
-# Network isolation:
-# - `openclaw-gateway` uses `clawbot_internal` (Ollama) and `clawbot_edge` (outbound internet for Telegram, etc.).
-# - `ollama` is on `clawbot_internal` + `clawbot_edge` (model pulls).
+# Quick start:
+#   cp .env.example .env        # edit values as needed
+#   ./scripts/setup.sh           # create dirs, copy config
+#   docker compose up -d         # start the stack
+#   ./scripts/pull-model.sh qwen2.5:7b   # pull a model into Ollama
 #
-# First run (while online): pull a model into Ollama, e.g.
-#   docker compose -f docker-compose.clawbot-local.yml exec ollama ollama pull llama3.1:8b
-#
-# Start: docker compose -f docker-compose.clawbot-local.yml --env-file .env up -d --build
-#
-# Host UI: `openclaw-proxy` (nginx) publishes 127.0.0.1:18789 and sets X-Real-IP so the gateway
-# treats the browser as a local client (auto pairing). Raw TCP proxies break loopback detection.
+# Guide: https://medium.com/@unicodeveloper/how-to-run-openclaw-with-any-model-locally-using-ollama-step-by-step-guide-35682c16073d
 
 services:
   ollama:
@@ -22,10 +18,10 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      clawbot_internal:
+      openclaw_internal:
         aliases:
           - ollama
-      clawbot_edge:
+      openclaw_edge:
     ports:
       - "${OLLAMA_HOST_PORT:-11434}:11434"
     healthcheck:
@@ -36,14 +32,8 @@ services:
       start_period: 30s
 
   openclaw-gateway:
-    build:
-      context: ./openclaw
-      dockerfile: Dockerfile
-      args:
-        OPENCLAW_VARIANT: slim
-    image: clawbot:local
+    image: ${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
     restart: unless-stopped
-    # Helps Docker Desktop / some networks where embedded DNS fails (EAI_AGAIN for api.telegram.org).
     dns:
       - 1.1.1.1
       - 8.8.8.8
@@ -51,17 +41,16 @@ services:
       ollama:
         condition: service_healthy
     networks:
-      clawbot_internal:
-      clawbot_edge:
+      openclaw_internal:
+      openclaw_edge:
     environment:
       HOME: /home/node
       TERM: xterm-256color
       TZ: ${OPENCLAW_TZ:-UTC}
       OLLAMA_API_KEY: ollama-local
       OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      VALYU_API_KEY: ${VALYU_API_KEY:-}
     volumes:
-      # Full state dir (not a single file mount) so CLI can write ~/.openclaw/identity, etc.
       - ${OPENCLAW_STATE_DIR:-./data/openclaw-state}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR:-./data/workspace}:/home/node/.openclaw/workspace
     init: true
@@ -90,8 +79,8 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     networks:
-      clawbot_internal:
-      clawbot_edge:
+      openclaw_internal:
+      openclaw_edge:
     ports:
       - "127.0.0.1:${OPENCLAW_GATEWAY_PORT:-18789}:18789"
     volumes:
@@ -113,9 +102,9 @@ services:
       start_period: 15s
 
 networks:
-  clawbot_internal:
+  openclaw_internal:
     internal: true
-  clawbot_edge:
+  openclaw_edge:
     driver: bridge
 
 volumes:
