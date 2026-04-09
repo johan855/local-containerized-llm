@@ -15,17 +15,6 @@
       ]
     }
   },
-  "channels": {
-    "telegram": {
-      "enabled": true,
-      "dmPolicy": "pairing",
-      "groups": {
-        "*": {
-          "requireMention": true
-        }
-      }
-    }
-  },
   "models": {
     "providers": {
       "ollama": {
@@ -34,16 +23,11 @@
         "baseUrl": "http://ollama:11434",
         "models": [
           {
-            "id": "llama3.1:8b",
-            "name": "Llama 3.1 8B",
+            "id": "qwen2.5:7b",
+            "name": "Qwen 2.5 7B",
             "reasoning": false,
             "input": ["text"],
-            "cost": {
-              "input": 0,
-              "output": 0,
-              "cacheRead": 0,
-              "cacheWrite": 0
-            },
+            "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
             "contextWindow": 131072,
             "maxTokens": 8192
           }
@@ -55,7 +39,7 @@
     "defaults": {
       "contextTokens": 65536,
       "model": {
-        "primary": "ollama/llama3.1:8b"
+        "primary": "ollama/qwen2.5:7b"
       }
     }
   }

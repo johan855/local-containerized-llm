@@ -1,0 +1,99 @@
+# OpenClaw + Ollama — local LLM agent stack.
+#
+# Quick start:
+#   python manage.py setup
+#   docker compose up -d
+#   docker compose exec ollama ollama pull qwen2.5:7b
+#
+# UI: http://127.0.0.1:18789
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      backend:
+        aliases: [ollama]
+      outbound:
+    ports:
+      - "${OLLAMA_PORT:-11434}:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  openclaw:
+    image: ${OPENCLAW_IMAGE:-ghcr.io/openclaw/openclaw:latest}
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    networks:
+      backend:
+      outbound:
+    environment:
+      HOME: /home/node
+      TERM: xterm-256color
+      TZ: ${TZ:-UTC}
+      OLLAMA_API_KEY: ollama-local
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
+    volumes:
+      - ${STATE_DIR:-./data/state}:/home/node/.openclaw
+      - ${WORKSPACE_DIR:-./data/workspace}:/home/node/.openclaw/workspace
+    init: true
+    command:
+      - node
+      - dist/index.js
+      - gateway
+      - --bind
+      - lan
+      - --port
+      - "18789"
+    healthcheck:
+      test:
+        [
+          "CMD", "node", "-e",
+          "fetch('http://127.0.0.1:18789/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  proxy:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      openclaw:
+        condition: service_healthy
+    networks:
+      backend:
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-18789}:18789"
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18789/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  backend:
+    internal: true
+  outbound:
+    driver: bridge
+
+volumes:
+  ollama_data:
