@@ -102,7 +102,7 @@ OpenClaw recommends at least 64k context length for agent workflows.
 
 ## GPU Support
 
-For NVIDIA GPUs on Docker Desktop (Windows/WSL2), ensure the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) is installed. Ollama will automatically detect and use available GPUs.
+For NVIDIA GPUs on Docker Desktop (Windows/WSL2), ensure the [Docker Desktop is using the WSL2 backend and that your NVIDIA drivers support WSL2 GPU acceleration](https://docs.docker.com/desktop/features/gpu/) is installed. Ollama will automatically detect and use available GPUs.
 
 ## File Structure
 
